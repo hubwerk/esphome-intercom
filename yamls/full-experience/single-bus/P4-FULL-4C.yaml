@@ -1,0 +1,222 @@
+# =============================================================================
+# Waveshare ESP32-P4-WIFI6-Touch-LCD-4C: full SIP JPEG videophone (LVGL), round 720x720 panel
+# Profile: FULL / dual-mic AFE / P4 SIP JPEG videophone, derived from
+#          waveshare-p4-touch-full-afe-landscape-videophone-jpeg.yaml (upstream ab435b6f)
+# Differences: panel model and size, inverted backlight, BOOT on GPIO35, round call page,
+#              reduced settings widths, camera rotation as a substitution. Audio, I2C and Wi-Fi are unchanged.
+# Composition: Preset + component bindings + common UI projection + p4_full_video_jpeg package.
+# Runtime facts: native media/VoIP/Wi-Fi/mute listeners; shared VA/MWW callbacks.
+# YAML keeps user controls, board wiring and presentation hooks.
+# Support: https://github.com/sponsors/n-IA-hane
+# =============================================================================
+#
+# CAPTURE: hardware feedback and two physical microphones, 4-slot TDM.
+# [ES7210 slots 0 + 2: microphones] ────────┐
+# [ES7210 slot 1: ES8311 feedback REF] ─────┤
+#                                           ▼
+#                              [audio_stack: 48 → 16 kHz]
+#                                           │
+#                                           ▼
+#                          [afe_processor: AEC + dual-mic SE]
+#                                           │
+#                                           ▼
+#                                       [mic_afe]──┬─► VA
+#                                                  ├─► MWW (barge-in)
+#                                                  └─► VoIP TX
+# Slot 3 is unused. The reference comes from the configured ADC TDM slot.
+#
+# PLAYBACK: speaker_media_player owns the media + announcement pipelines.
+#       [HTTP / Sendspin]          [VA TTS / HTTP / files]              [VoIP RX]
+#               │                             │                             │
+#               ▼                             ▼                             │
+#       [media_pipeline]           [announcement_pipeline]                  │
+#               │                             │                             │
+#               ▼                             ▼                             ▼
+#     [media_speaker_input]          [tts_speaker_input]          [voip_speaker_input]
+#           resampler                     resampler                     resampler
+#               │                             │                             │
+#               ▼                             ▼                             ▼
+#      [media_mixer_input]            [tts_mixer_input]            [voip_mixer_input]
+#               │                             │                             │
+#               └─────────────────────────────┼─────────────────────────────┘
+#                                             ▼
+#                              ┌─────────────────────────────┐
+#                              │   audio_mixer: 48 kHz mono  │
+#                              └──────────────┬──────────────┘
+#                                             ▼
+#                                       [hw_speaker]
+#                                             │
+#                                             ▼
+#                     [audio_stack I2S TX → ES8311 → NS4150B → speaker]
+#
+# The three *_speaker_input nodes are resamplers; *_mixer_input are mixer ports.
+# TTS, ringtone and timer files share the announcement pipeline, not VoIP RX.
+# Reference labels above describe configured signal sources, not extra I2S buses.
+#
+# BOARD, WIRING AND USER CONTROLS
+# -------------------------------
+#
+# Hardware:
+#   - ESP32-P4 RISC-V dual-core (32MB Flash, 32MB PSRAM hex)
+#   - WiFi via ESP32-C6 co-processor (SDIO, esp32_hosted)
+#   - MIPI DSI display: 4" 720x720 round (JD9365, ESPHome model WAVESHARE-ESP32-P4-WIFI6-TOUCH-LCD-4C)
+#   - GT911 capacitive touch (I2C 0x5D)
+#   - ES8311 Audio DAC (speaker, I2C 0x18)
+#   - ES7210 Audio ADC (dual mic array + hardware AEC ref, I2C 0x40)
+#   - NS4150B 3W mono Class-D speaker amp (GPIO53)
+#   - BOOT button (GPIO35)
+#
+# Pin Map:
+#   I2S:   MCLK=GPIO13 BCLK=GPIO12 LRCLK=GPIO10 DIN=GPIO11 DOUT=GPIO9
+#   I2C:   SDA=GPIO7 SCL=GPIO8 (ES8311@0x18, ES7210@0x40, GT911@0x5D)
+#   Touch: INT=GPIO22 RST=GPIO23
+#   Backlight: GPIO26, active low
+#   Speaker amp: GPIO53
+#   C6 SDIO: RST=GPIO54 CMD=GPIO19 CLK=GPIO18 D0-D3=GPIO14-17
+#
+# Values for the 4C: inverted backlight and touch address from the xiaozhi-esp32 board definition,
+# BOOT on GPIO35 from that definition and the schematic. Not yet tested on the board.
+#
+# Touch UI:
+#   Main page:      weather, VoIP and voice assistant dashboard
+#   Settings page:  swipe up/down, compact landscape controls
+#   BOOT button:    short press starts/stops VA, long press toggles mic mute
+#
+
+# =============================================================================
+# PROJECT SETUP
+# =============================================================================
+
+substitutions:
+  # Outgoing calls and REFER attempts: 0s leaves ringing unlimited.
+  voip_calling_timeout: 120s
+  esp_video_renderer_components_source: "github://n-IA-hane/esphome-video-renderer@main"
+  esp_screenshot_components_source: "github://n-IA-hane/esphome-screenshot@main"
+  camera_components_source: "github://n-IA-hane/esphome-esp-video-camera@main"
+  gmf_ai_audio_source: ""
+  intercom_idf_root: ""
+  intercom_idf_ref: "main"
+  firmware_features: [voice, wake_word, voip, directory, blf, mwi, music, sendspin, timers, display, diagnostics, video]
+  # firmware_timer_stop_word: true  # Experimental. Say "Stop" to silence a ringing timer.
+  # audio_adaptive_volume: true     # Experimental. Add the Adaptive volume switch to Home Assistant.
+  runtime_controller_debug: "false"
+  name: p4-full-4c
+  friendly_name: P4 4C Satellite
+  mic_id: mic_afe
+
+  # Toggled by scripts/yaml_paths.sh between local (../../../...) and remote
+  # release mode.
+  ext_components_source: "github://n-IA-hane/esphome-intercom@main"
+  voip_stack_components_source: "github://n-IA-hane/esphome-voip-stack@main"
+  audio_stack_components_source: "github://n-IA-hane/esphome-audio-stack@main"
+  runtime_controller_components_source: "github://n-IA-hane/esphome-runtime-controller@main"
+  assets_base: "https://github.com/n-IA-hane/esphome-intercom/raw/main/"
+
+  # Logical LVGL dimensions after software rotation. Runtime layout still reads
+  # the active LVGL resolution so the main dashboard can be reused on nearby
+  # landscape panels without rewriting every absolute coordinate.
+  display_width: "720"
+  display_height: "720"
+
+  # AI avatar folder (${assets_base}assets/images/assistant/<ai_avatar>/)
+  ai_avatar: f_off
+  sendspin_artwork_resize: 400x400
+
+  # P4 uses ES7210 hardware gain plus this post-AFE user trim for capture level.
+  mic_gain_min: "-20"
+  mic_gain_max: "30"
+
+  # Replace this example with your Home Assistant weather entity.
+  weather_entity_id: weather.home
+
+  voice_assist_idle_phase_id: "1"
+  voice_assist_listening_phase_id: "2"
+  voice_assist_thinking_phase_id: "3"
+  voice_assist_replying_phase_id: "4"
+  voice_assist_not_ready_phase_id: "10"
+  voice_assist_error_phase_id: "11"
+  voice_assist_muted_phase_id: "12"
+
+  # Settings page widths for the 720x720 panel; a first estimate, the layout is not yet round.
+  settings_row_width: "620"
+  settings_wide_width: "620"
+  settings_mid_width: "300"
+  settings_control_width: "280"
+  settings_row_height: "56"
+  settings_narrow_width: "220"
+  settings_dropdown_width: "220"
+  settings_pad_row: "16"
+  settings_slider_height: "20"
+  settings_switch_width: "70"
+  settings_switch_height: "36"
+  settings_label_font: font_body
+
+  # P4 AFE profile: dual mic keeps SE/BSS structural. AEC remains runtime
+  # togglable, but defaults ON because this ES7210/ES8311 path degrades
+  # audibly when AEC is disabled.
+  afe_aec_restore_mode: ALWAYS_ON
+
+  # ---------------------------------------------------------------------------
+  # Pinout: ESP32-C6 hosted Wi-Fi SDIO link
+  # ---------------------------------------------------------------------------
+  hosted_reset_pin: GPIO54
+  hosted_cmd_pin: GPIO19
+  hosted_clk_pin: GPIO18
+  hosted_d0_pin: GPIO14
+  hosted_d1_pin: GPIO15
+  hosted_d2_pin: GPIO16
+  hosted_d3_pin: GPIO17
+
+  # ---------------------------------------------------------------------------
+  # Pinout: shared codec/touch I2C bus
+  # ---------------------------------------------------------------------------
+  codec_i2c_sda_pin: GPIO7
+  codec_i2c_scl_pin: GPIO8
+
+  # ---------------------------------------------------------------------------
+  # Pinout: shared ES7210/ES8311 TDM audio bus
+  # ---------------------------------------------------------------------------
+  i2s_mclk_pin: GPIO13
+  i2s_bclk_pin: GPIO12
+  i2s_lrclk_pin: GPIO10
+  i2s_din_pin: GPIO11
+  i2s_dout_pin: GPIO9
+
+  # ---------------------------------------------------------------------------
+  # Pinout: display, backlight, speaker amp and physical button
+  # ---------------------------------------------------------------------------
+  display_reset_pin: "27"
+  display_backlight_pin: GPIO26
+  speaker_enable_pin: GPIO53
+  boot_button_pin: GPIO35
+
+  # Camera mounting: rotation of the camera image in degrees (0, 90, 180, 270).
+  p4_camera_rotation: "270"
+
+# Shared packages: P4 base/hosted Wi-Fi, full VA/VoIP runtime, runtime
+# controller, phonebook sync, ESP AFE controls, LVGL dashboard and media assets.
+
+packages:
+  device: !include ../../../packages/devices/waveshare-p4-4c-full.yaml
+
+# Optional SIP codec in addition to the package's PCM defaults.
+# Uncomment the outer keys and the codec you need. Codec modules are compiled
+# only when declared. See docs/ESP_AUDIO_CODECS.md for rates and packet times.
+# voip_stack:
+#   audio:
+#     codecs:
+#       - codec: g722
+#         tx:
+#           - {sample_rate: 16000, frame_ms: 20}
+#           - {sample_rate: 16000, frame_ms: 10}
+#         rx:
+#           - {sample_rate: 16000, frame_ms: 20}
+#           - {sample_rate: 16000, frame_ms: 10}
+#
+#       # Opus qualification is pending; the current validator rejects FULL/P4.
+#       # Keep this example commented until this exact profile is qualified.
+#       - codec: opus
+#         tx:
+#           - {sample_rate: 16000, frame_ms: 20}
+#         rx:
+#           - {sample_rate: 48000, frame_ms: 20}

@@ -1,0 +1,23 @@
+# 4C JPEG video and camera, selected with VoIP, video and a display. Like waveshare-p4-full-landscape-video.yaml,
+# but with a configurable camera rotation and the call page for the round 720x720 panel.
+external_components:
+- source: ${camera_components_source}
+  components:
+  - esp_video_camera
+esp_video_camera:
+  id: p4_camera
+  name: P4 Camera
+  i2c_id: internal_i2c
+  device: jpeg
+  resolution: 800x800
+  jpeg_quality: ${p4_jpeg_quality}
+  buffer_count: 2
+  max_framerate: ${p4_sip_jpeg_fps}
+  rotation: ${p4_camera_rotation}
+packages:
+  camera_quality: !include '../../../camera/p4_jpeg_quality.yaml'
+  video: !include '../../../voip/p4_4c_full_video_jpeg.yaml'
+
+defaults:
+  camera_components_source: '${ camera_components_source | default("github://n-IA-hane/esphome-esp-video-camera@main") }'
+  p4_camera_rotation: '${ p4_camera_rotation | default("270") }'
