@@ -1,5 +1,15 @@
+# From https://github.com/n-IA-hane/esphome-intercom
+# If my work has helped you, please consider a donation.
+# Your support helps me maintain this project and build new ones.
+# https://github.com/sponsors/n-IA-hane
+
 # Native panel, touch and backlight of the Waveshare ESP32-P4-WIFI6-Touch-LCD-4C (720x720 round, JD9365),
 # without application handlers. Timings and init sequence come from the ESPHome mipi_dsi model.
+substitutions:
+  firmware_ota_value_font: font_state
+  firmware_ota_caption_font: font_body
+  firmware_ota_output: backlight_pwm
+  firmware_ota_light: display_backlight
 display:
 - platform: mipi_dsi
   id: main_display
@@ -27,3 +37,9 @@ output:
   # The 4C backlight is active low (xiaozhi-esp32 board definition).
   inverted: true
   frequency: 1000Hz
+
+packages:
+  battery_policy: !include
+    file: ${ '../features/battery_saver/dimming.yaml' if _fw_battery_saver else '../features/shared/absent.yaml' }
+    vars:
+      battery_touch_id: main_touch

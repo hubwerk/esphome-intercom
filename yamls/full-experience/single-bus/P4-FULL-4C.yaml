@@ -1,7 +1,7 @@
 # =============================================================================
 # Waveshare ESP32-P4-WIFI6-Touch-LCD-4C: full SIP JPEG videophone (LVGL), round 720x720 panel
 # Profile: FULL / dual-mic AFE / P4 SIP JPEG videophone, derived from
-#          waveshare-p4-touch-full-afe-landscape-videophone-jpeg.yaml (upstream ab435b6f)
+#          waveshare-p4-touch-full-afe-landscape-videophone-jpeg.yaml (upstream 89fb0567)
 # Differences: panel model and size, inverted backlight, BOOT on GPIO35, round call page,
 #              reduced settings widths, camera rotation as a substitution. Audio, I2C and Wi-Fi are unchanged.
 # Composition: Preset + component bindings + common UI projection + p4_full_video_jpeg package.
@@ -96,7 +96,7 @@ substitutions:
   gmf_ai_audio_source: ""
   intercom_idf_root: ""
   intercom_idf_ref: "main"
-  firmware_features: [voice, wake_word, voip, directory, blf, mwi, music, sendspin, timers, display, diagnostics, video]
+  firmware_features: [voice, wake_word, voip, directory, blf, mwi, music, sendspin, timers, display, battery_saver, diagnostics, video]
   # firmware_timer_stop_word: true  # Experimental. Say "Stop" to silence a ringing timer.
   # audio_adaptive_volume: true     # Experimental. Add the Adaptive volume switch to Home Assistant.
   runtime_controller_debug: "false"
@@ -197,7 +197,7 @@ substitutions:
 # controller, phonebook sync, ESP AFE controls, LVGL dashboard and media assets.
 
 packages:
-  device: !include ../../../packages/devices/waveshare-p4-4c-full.yaml
+  device: github://hubwerk/esphome-intercom/packages/devices/waveshare-p4-4c-full.yaml@main
 
 # Optional SIP codec in addition to the package's PCM defaults.
 # Uncomment the outer keys and the codec you need. Codec modules are compiled
