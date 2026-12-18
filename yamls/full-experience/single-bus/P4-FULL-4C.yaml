@@ -197,8 +197,12 @@ substitutions:
 # controller, phonebook sync, ESP AFE controls, LVGL dashboard and media assets.
 
 packages:
-  device: github://hubwerk/esphome-intercom/packages/devices/waveshare-p4-4c-full.yaml@main
-
+  device:
+    url: https://github.com/hubwerk/esphome-intercom
+    ref: main
+    files: [packages/devices/waveshare-p4-4c-full.yaml]
+    refresh: always
+    
 # Optional SIP codec in addition to the package's PCM defaults.
 # Uncomment the outer keys and the codec you need. Codec modules are compiled
 # only when declared. See docs/ESP_AUDIO_CODECS.md for rates and packet times.
