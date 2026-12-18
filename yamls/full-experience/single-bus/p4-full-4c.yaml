@@ -198,7 +198,7 @@ substitutions:
 
 packages:
   device:
-    url: https://github.com/hubwerk/esphome-intercom
+    url: https://github.com/hubwerk/esphome-intercom.git
     ref: main
     files: [packages/devices/waveshare-p4-4c-full.yaml]
     refresh: always
