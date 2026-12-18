@@ -1,0 +1,124 @@
+# Waveshare ESP32-P4-WIFI6-Touch-LCD-4C (720x720 round). Same wiring as waveshare-p4-full-landscape.yaml;
+# only the display and the camera/video packages differ. Shared feature modules own lifecycle and controls.
+defaults:
+  afe_mode_options: ${ afe_mode_options | default(["sr_low_cost", "sr_high_perf"]) }
+  firmware_processing_modes: ${afe_mode_options}
+  _p4_diagnostics: !include '../diagnostics/native_no_wifi_signal.yaml'
+substitutions:
+  firmware_lvgl: true
+  firmware_display_package: ../features/presentation/devices/waveshare-p4-full-landscape.yaml
+  firmware_primary_button_id: boot_button
+  firmware_primary_voice_event: wake_word
+  firmware_button_stops_timer: true
+  firmware_voice_binding:
+    voice_assistant:
+      id: va
+      microphone:
+        microphone: mic_afe
+        gain_factor: 1
+      media_player: speaker_media_player
+      noise_suppression_level: 0
+      auto_gain: 0dBFS
+      volume_multiplier: 1.0
+  firmware_wake_word_binding:
+    micro_wake_word:
+      id: mww
+      microphone:
+        microphone: mic_afe
+        gain_factor: 1
+      stop_after_detection: false
+      models:
+      - model: alexa
+  firmware_voip_binding:
+    voip_stack:
+      initial_contact: ${ voip_initial_contact | default('') }
+      calling_timeout: ${ voip_calling_timeout | default('120s') }
+      id: phone
+      task_stacks_in_psram: true
+      audio_task_stacks_in_psram: true
+      buffers_in_psram: false
+      audio:
+        codecs:
+          - codec: pcm
+            tx:
+              # Prefer 16 kHz / 20 ms TX (50 packets/s); keep 10 ms as a compatible alternative.
+              - sample_rate: 16000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 20
+              - sample_rate: 16000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 10
+              - sample_rate: 48000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 10
+            rx:
+              # 16 kHz alternatives allow compatible PCM peers without unnecessary transcoding.
+              - sample_rate: 48000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 10
+              - sample_rate: 48000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 20
+              - sample_rate: 16000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 20
+              - sample_rate: 16000
+                pcm_format: s16le
+                channels: 1
+                frame_ms: 10
+      microphone: mic_afe
+      speaker: voip_speaker_input
+    speaker:
+    - id: !extend 'voip_speaker_input'
+      task_stack_in_psram: true
+      buffer_duration: 128ms
+  firmware_music_binding:
+    media_source:
+    - id: !extend 'media_http_source'
+      buffer_size: 65536
+      task_stack_in_psram: true
+    speaker:
+    - id: !extend 'media_speaker_input'
+      task_stack_in_psram: true
+  firmware_announcement_binding:
+    media_source:
+    - id: !extend 'announcement_http_source'
+      buffer_size: 65536
+      task_stack_in_psram: true
+    speaker:
+    - id: !extend 'tts_speaker_input'
+      task_stack_in_psram: true
+  firmware_controls:
+    packages:
+      button: !include '../features/controls/primary_button.yaml'
+      processing: !include '../features/audio_controls/afe_mode.yaml'
+  afe_initial_mode: sr_high_perf
+  afe_mode_restore_value: false
+  # Early UI capability map mirrors the selected control packages below.
+  # This selects views only; Number defaults and DSP calibration stay with their owners.
+  settings_input_gain_id: microphone_pga
+  settings_reference_gain_id: reference_pga
+  settings_microphone_gain_id: ${ 'mic_gain' if 'voice' not in firmware_features else '' }
+  settings_voip_gain_id: ${ 'voip_tx_gain' if 'voip' in firmware_features and (voip_tx_gain_enabled | default('voice' in firmware_features) | string | lower) == 'true' else '' }
+  settings_aec_switch_id: aec_switch
+  settings_processing_mode_id: aec_mode_select
+  settings_ns_switch_id: ''
+  settings_agc_switch_id: ''
+  settings_vad_switch_id: vad_switch
+packages:
+  hardware: !include '../board/waveshare-p4-full-landscape.yaml'
+  display_hardware: !include '${ ''../board/waveshare-p4-4c-full-display.yaml'' if ''display'' in firmware_features
+    else ''../features/shared/absent.yaml'' }'
+  audio: !include '../audio/profiles/waveshare-p4-full-landscape.yaml'
+  application: !include '../profiles/application.yaml'
+  flac_memory: !include '../audio/flac_codecs_psram.yaml'
+  diagnostics: ${ _p4_diagnostics if 'diagnostics' in firmware_features else {} }
+  video: !include '${ ''../features/voip/devices/waveshare-p4-4c-full-video.yaml'' if ''video'' in firmware_features
+    and ''voip'' in firmware_features and ''display'' in firmware_features else ''../features/shared/absent.yaml''
+    }'

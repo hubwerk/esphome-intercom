@@ -1,0 +1,29 @@
+# Native panel, touch and backlight of the Waveshare ESP32-P4-WIFI6-Touch-LCD-4C (720x720 round, JD9365),
+# without application handlers. Timings and init sequence come from the ESPHome mipi_dsi model.
+display:
+- platform: mipi_dsi
+  id: main_display
+  model: WAVESHARE-ESP32-P4-WIFI6-TOUCH-LCD-4C
+  reset_pin: ${display_reset_pin}
+  update_interval: never
+  auto_clear_enabled: false
+touchscreen:
+- platform: gt911
+  id: main_touch
+  i2c_id: internal_i2c
+  address: 0x5D
+  display: main_display
+light:
+- platform: monochromatic
+  id: display_backlight
+  name: Display Backlight
+  output: backlight_pwm
+  restore_mode: ALWAYS_ON
+  default_transition_length: 250ms
+output:
+- platform: ledc
+  id: backlight_pwm
+  pin: ${display_backlight_pin}
+  # The 4C backlight is active low (xiaozhi-esp32 board definition).
+  inverted: true
+  frequency: 1000Hz
