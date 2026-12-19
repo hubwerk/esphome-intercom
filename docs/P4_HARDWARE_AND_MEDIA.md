@@ -1,9 +1,11 @@
 # P4 hardware, resolution and media settings
 
-`packages/platform/esp32p4_base.yaml` selects the engineering-sample P4 board
-used by the physical rev1.3 test device. For production rev3 silicon, remove
-`board: esp32-p4-evboard`, retain `variant: esp32p4`, and set
-`engineering_sample: false`. ESPHome and component dependencies choose the
+`packages/platform/esp32p4_base.yaml` selects production P4 silicon (rev3.x,
+boot ROM `esp32p4-eco7`) with `variant: esp32p4` and
+`engineering_sample: false`. Engineering-sample firmware on this silicon
+boot-loops with `CHIP_LP_WDT_RESET` right after `entry`. For an
+engineering-sample rev1.3 board, remove `engineering_sample: false` and add
+`board: esp32-p4-evboard`. ESPHome and component dependencies choose the
 corresponding target libraries when compiling. Firmware already built for an
 earlier revision does not change its linked libraries when moved to another
 board.
